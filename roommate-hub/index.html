@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roommate Hub — Tasks, Expenses, Podium & Perks</title>
+  <meta name="description" content="A modern, craft CRUD app for flatmates to track tasks, expenses, visual podium rankings, and a dorm rewards shop.">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <div class="brand">
+          <div class="brand-logo-icon">RH</div>
+          <div>
+            <span class="brand-title">Roommate Hub</span>
+          </div>
+        </div>
+
+        <!-- Tiny Podium & Tiny Shop Feature Icons -->
+        <div class="header-feature-nav">
+          <button class="nav-icon-btn" id="headerPodiumBtn" title="Roommate Karma Podium">
+            <svg class="nav-svg-icon" viewBox="0 0 24 24">
+              <path d="M4 13h4v8H4v-8zm6-6h4v14h-4V7zm6 8h4v6h-4v-6zM2 21h20v2H2v-2zM12 2l1.2 2.6 2.8.4-2 2 .5 2.8-2.5-1.4-2.5 1.4.5-2.8-2-2 2.8-.4L12 2z"/>
+            </svg>
+            <span>Podium</span>
+          </button>
+
+          <button class="nav-icon-btn" id="headerShopBtn" title="Dorm Perks & Rewards Shop">
+            <svg class="nav-svg-icon" viewBox="0 0 24 24">
+              <path d="M19 4H5L3 9v2h1v9h16v-9h1V9l-2-5zm-8 14H6v-6h5v6zm7 0h-5v-6h5v6zm1-8H4.6l1.2-3h12.4l1.2 3z"/>
+            </svg>
+            <span>Shop</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- DB Status Dot -->
+        <div class="status-badge" id="supabaseStatusBadge" title="Database status (click to configure)">
+          <span class="status-dot"></span>
+          <span id="statusText">Checking...</span>
+        </div>
+
+        <!-- My Profile & Settings Button -->
+        <button class="header-profile-btn" id="headerProfileBtn" title="My Profile & Settings">
+          <span id="headerUserAvatar"></span>
+          <span id="headerUserName" style="max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Profile</span>
+          <span style="font-size: 11px; opacity: 0.7;">⚙️</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-container">
+
+    <!-- Quick Stats -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Pending Tasks</span>
+        </div>
+        <div class="stat-value" id="statPendingChores">0</div>
+        <div class="stat-desc">Active chores</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Total Tasks</span>
+        </div>
+        <div class="stat-value" id="statTotalChores">0</div>
+        <div class="stat-desc">Tracked across roommates</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Shared Expenses</span>
+        </div>
+        <div class="stat-value" id="statTotalExpenses">0.00</div>
+        <div class="stat-desc">Communal flat spending</div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-header">
+          <span class="stat-title">Avg. Share / Person</span>
+        </div>
+        <div class="stat-value" id="statPerPerson">0.00</div>
+        <div class="stat-desc">Fair share per roommate</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs (Only Core Management) -->
+    <div class="tabs-container">
+      <div class="nav-tabs">
+        <button class="tab-btn active" data-tab="choresTab">
+          <span>Tasks & Chores</span>
+          <span class="tab-badge" id="tabChoreCount">0</span>
+        </button>
+        <button class="tab-btn" data-tab="expensesTab">
+          <span>Shared Expenses</span>
+          <span class="tab-badge" id="tabExpenseCount">0</span>
+        </button>
+      </div>
+
+      <div class="tab-actions">
+        <button class="btn btn-primary" id="addChoreBtn">
+          + Add Task
+        </button>
+        <button class="btn btn-secondary" id="addExpenseBtn">
+          + Log Expense
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 1: CHORES & TASKS -->
+    <section id="choresTab" class="tab-content">
+      <div class="controls-bar">
+        <div class="search-box">
+          <input type="text" id="choreSearch" class="search-input" placeholder="Search tasks, descriptions...">
+        </div>
+        <div class="filter-group">
+          <select id="choreStatusFilter" class="select-filter">
+            <option value="all">All Statuses</option>
+            <option value="pending">Pending</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+          </select>
+          <select id="choreAssigneeFilter" class="select-filter">
+            <option value="all">All Roommates</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="task-grid" id="choresList"></div>
+    </section>
+
+    <!-- TAB 2: SHARED EXPENSES -->
+    <section id="expensesTab" class="tab-content" style="display: none;">
+      <div class="controls-bar">
+        <div class="filter-group">
+          <select id="expenseCategoryFilter" class="select-filter">
+            <option value="all">All Categories</option>
+            <option value="groceries">Groceries</option>
+            <option value="utilities">Utilities & Internet</option>
+            <option value="supplies">Supplies & Cleaning</option>
+            <option value="rent">Rent / Housing</option>
+            <option value="other">Other</option>
+          </select>
+          <select id="expensePaidByFilter" class="select-filter">
+            <option value="all">All Payers</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="expense-list" id="expensesList"></div>
+    </section>
+
+
+
+    <!-- TAB 4: PODIUM LEADERBOARD VIEW -->
+    <section id="leaderboardTab" class="tab-content" style="display: none;">
+      <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 16px; text-align: center;">
+        Roommate Karma Podium
+      </h3>
+
+      <!-- Physical 3-Step Visual Podium -->
+      <div class="podium-container" id="podiumContainer"></div>
+
+      <h3 style="font-size: 14px; font-weight: 700; margin-bottom: 10px;">
+        Overall Standings
+      </h3>
+      <div class="leaderboard-list" id="leaderboardList"></div>
+    </section>
+
+    <!-- TAB 5: DORM REWARDS SHOP VIEW -->
+    <section id="shopTab" class="tab-content" style="display: none;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+        <div>
+          <h3 style="font-size: 16px; font-weight: 700;">Dorm Perks & Rewards Shop</h3>
+          <p style="font-size: 12px; color: var(--text-secondary);">Redeem points earned from completing and grading chores (sorted lower to higher).</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="addRewardBtn">+ Suggest New Perk</button>
+      </div>
+
+      <!-- Active Catalog -->
+      <div class="shop-grid" id="rewardsGrid"></div>
+
+      <!-- Proposed Perks Section (Pending Roommate Unanimous Vote) -->
+      <div class="proposed-box" id="proposedBox" style="display: none;">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <h4 style="font-size: 13px; font-weight: 700; color: var(--text-primary);">Proposed Perks (Pending Unanimous Approval)</h4>
+          <span style="font-size: 11px; color: var(--text-muted);">Requires all roommates to vote 👍 to unlock in shop</span>
+        </div>
+        <div class="proposed-grid" id="proposedGrid"></div>
+      </div>
+
+      <h3 style="font-size: 14px; font-weight: 700; margin: 24px 0 12px;">Active Claimed Perks</h3>
+      <div class="task-grid" id="activePerksList"></div>
+    </section>
+
+  </main>
+
+  <!-- ================= MODALS ================= -->
+
+  <div class="modal-overlay" id="modalOverlay">
+
+    <!-- MODAL: MY PROFILE & SETTINGS (Consolidated) -->
+    <div class="modal-card" id="profileSettingsModal" style="display:none; max-width: 520px;">
+      <div class="modal-header">
+        <h3 class="modal-title">My Profile & Settings</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Subtabs -->
+        <div class="settings-subtabs">
+          <button type="button" class="settings-subtab-btn active" data-subtab="myProfilePane">My Profile</button>
+          <button type="button" class="settings-subtab-btn" data-subtab="preferencesPane">Preferences & Vault</button>
+          <button type="button" class="settings-subtab-btn" data-subtab="dbSettingsPane">Database & Reset</button>
+        </div>
+
+        <!-- PANE 1: MY PROFILE -->
+        <div class="settings-tab-pane" id="myProfilePane">
+          <div class="form-group">
+            <label class="form-label" for="profileUserSwitcher">Switch Active Roommate Profile</label>
+            <select id="profileUserSwitcher" class="form-select"></select>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px; background: var(--bg-subtle); border-radius: var(--radius-md); margin-bottom: 14px;">
+            <div id="profileAvatarPreview"></div>
+            <div>
+              <div style="font-size: 12px; font-weight: 700; color: var(--text-primary);" id="profilePointsBadge">0 Stars</div>
+              <div style="font-size: 11px; color: var(--text-secondary);">Your personal karma standing</div>
+            </div>
+          </div>
+
+          <form id="myProfileForm">
+            <div class="form-group">
+              <label class="form-label" for="profileNameInput">Display Name *</label>
+              <input type="text" id="profileNameInput" class="form-input" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="profilePhotoFile">Upload New Photo</label>
+              <input type="file" id="profilePhotoFile" class="form-input" accept="image/*" style="font-size: 11px;">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="profilePhotoUrl">Or Paste Image URL</label>
+              <input type="url" id="profilePhotoUrl" class="form-input" placeholder="https://images.unsplash.com/...">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm" style="width: 100%; margin-top: 4px;">Save My Profile</button>
+          </form>
+        </div>
+
+        <!-- PANE 2: PREFERENCES & FLAT VAULT -->
+        <div class="settings-tab-pane" id="preferencesPane" style="display:none;">
+          <div class="switch-row">
+            <div>
+              <div class="switch-label">Dark Mode</div>
+              <div class="switch-desc">Comfortable dark theme for nighttime browsing</div>
+            </div>
+            <label class="switch-toggle">
+              <input type="checkbox" id="darkModeToggle">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="switch-row">
+            <div>
+              <div class="switch-label">Sound Effects</div>
+              <div class="switch-desc">Micro audio pops on task completion and settlements</div>
+            </div>
+            <label class="switch-toggle">
+              <input type="checkbox" id="soundToggle" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="form-group" style="margin-top: 14px;">
+            <label class="form-label" for="currencySelect">Currency Display</label>
+            <select id="currencySelect" class="form-select">
+              <option value="INR">₹ INR (Indian Rupee)</option>
+              <option value="USD">$ USD (US Dollar)</option>
+              <option value="EUR">€ EUR (Euro)</option>
+              <option value="GBP">£ GBP (British Pound)</option>
+              <option value="CAD">C$ CAD (Canadian Dollar)</option>
+              <option value="AUD">A$ AUD (Australian Dollar)</option>
+            </select>
+          </div>
+
+          <form id="vaultForm" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border-color);">
+            <div style="font-size: 13px; font-weight: 700; margin-bottom: 4px;">Flat Vault & Quick Info</div>
+            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 10px;">Quick flat info accessible to all roommates.</p>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="wifiNameInput">Wi-Fi Name</label>
+                <input type="text" id="wifiNameInput" class="form-input" placeholder="Flat 402 5G">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="wifiPassInput">Wi-Fi Password</label>
+                <input type="text" id="wifiPassInput" class="form-input" placeholder="dormroommate2026">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="gateCodeInput">Door / Gate Code</label>
+                <input type="text" id="gateCodeInput" class="form-input" placeholder="#4021">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="landlordContactInput">Landlord / Maintenance</label>
+                <input type="text" id="landlordContactInput" class="form-input" placeholder="+91 98765 43210">
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-secondary btn-sm" style="width: 100%;">Save Flat Vault</button>
+          </form>
+        </div>
+
+        <!-- PANE 3: DATABASE & BACKUP -->
+        <div class="settings-tab-pane" id="dbSettingsPane" style="display:none;">
+          <form id="supabaseForm">
+            <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+              Connect your Supabase project to synchronize tasks, leaderboards, and expenses in real-time across devices.
+            </p>
+
+            <div class="form-group">
+              <label class="form-label" for="supabaseUrlInput">Project URL</label>
+              <input type="url" id="supabaseUrlInput" class="form-input" placeholder="https://xyz.supabase.co">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="supabaseKeyInput">Anon Key</label>
+              <input type="password" id="supabaseKeyInput" class="form-input" placeholder="eyJhbGciOiJIUz...">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm" id="saveSupabaseBtn" style="width: 100%;">Save & Connect Supabase</button>
+          </form>
+
+          <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-color);">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+              <span style="font-size: 12px; font-weight: 700;">Database SQL Schema</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="copySqlBtn">Copy SQL</button>
+            </div>
+            <pre class="code-box" id="sqlSchemaText">-- Run this in your Supabase SQL Editor:
+CREATE TABLE IF NOT EXISTS settings (
+  id TEXT PRIMARY KEY DEFAULT 'app_settings',
+  currency TEXT NOT NULL DEFAULT 'INR'
+);
+
+CREATE TABLE IF NOT EXISTS roommates (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  color TEXT NOT NULL DEFAULT '#4f46e5',
+  avatar_url TEXT,
+  points INTEGER NOT NULL DEFAULT 0,
+  points_balance INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS chores (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT,
+  assigned_to UUID REFERENCES roommates(id) ON DELETE SET NULL,
+  due_date DATE,
+  priority TEXT NOT NULL DEFAULT 'medium',
+  status TEXT NOT NULL DEFAULT 'pending',
+  frequency TEXT NOT NULL DEFAULT 'weekly',
+  completed_at TIMESTAMPTZ,
+  avg_rating NUMERIC(3, 2) DEFAULT 0,
+  review_count INTEGER DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS chore_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  chore_id UUID REFERENCES chores(id) ON DELETE CASCADE,
+  reviewer_id UUID REFERENCES roommates(id) ON DELETE CASCADE,
+  assignee_id UUID REFERENCES roommates(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL,
+  feedback TEXT,
+  points_awarded INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  amount NUMERIC(10, 2) NOT NULL,
+  category TEXT NOT NULL DEFAULT 'groceries',
+  paid_by UUID REFERENCES roommates(id) ON DELETE CASCADE,
+  split_type TEXT NOT NULL DEFAULT 'equal',
+  split_with JSONB NOT NULL DEFAULT '[]'::jsonb,
+  date DATE NOT NULL DEFAULT CURRENT_DATE,
+  notes TEXT
+);
+
+CREATE TABLE IF NOT EXISTS rewards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  cost INTEGER NOT NULL,
+  category TEXT NOT NULL DEFAULT 'privilege',
+  is_flame BOOLEAN NOT NULL DEFAULT false,
+  is_custom BOOLEAN NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS proposed_rewards (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  cost INTEGER NOT NULL,
+  suggested_by UUID REFERENCES roommates(id) ON DELETE CASCADE,
+  approvals JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS redemptions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  reward_id UUID REFERENCES rewards(id) ON DELETE CASCADE,
+  reward_title TEXT NOT NULL,
+  cost INTEGER NOT NULL,
+  redeemed_by UUID REFERENCES roommates(id) ON DELETE CASCADE,
+  target_roommate UUID REFERENCES roommates(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'active',
+  created_at TIMESTAMPTZ DEFAULT now()
+);
+
+ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE roommates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chores ENABLE ROW LEVEL SECURITY;
+ALTER TABLE chore_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rewards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE proposed_rewards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE redemptions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public settings" ON settings FOR ALL USING (true);
+CREATE POLICY "Public roommates" ON roommates FOR ALL USING (true);
+CREATE POLICY "Public chores" ON chores FOR ALL USING (true);
+CREATE POLICY "Public chore_reviews" ON chore_reviews FOR ALL USING (true);
+CREATE POLICY "Public expenses" ON expenses FOR ALL USING (true);
+CREATE POLICY "Public rewards" ON rewards FOR ALL USING (true);
+CREATE POLICY "Public proposed_rewards" ON proposed_rewards FOR ALL USING (true);
+CREATE POLICY "Public redemptions" ON redemptions FOR ALL USING (true);</pre>
+          </div>
+
+          <div style="margin-top: 14px;">
+            <button type="button" class="btn btn-danger btn-sm" id="resetDataBtn" style="width: 100%;">
+              Reset All App Data to Defaults
+            </button>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal>Close</button>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD TASK -->
+    <div class="modal-card" id="choreModal" style="display:none;">
+      <div class="modal-header">
+        <h3 class="modal-title">Add New Task</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <form id="choreForm">
+        <div class="modal-body">
+          <!-- Task Type Selector -->
+          <div class="form-group">
+            <label class="form-label">Task Type</label>
+            <div class="chore-type-toggle">
+              <button type="button" class="chore-type-btn active" data-type="task" id="choreTypeTask">General Task</button>
+              <button type="button" class="chore-type-btn" data-type="grocery" id="choreTypeGrocery">Grocery Run</button>
+            </div>
+            <input type="hidden" id="choreTypeInput" value="task">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="choreTitle">Task Title *</label>
+            <input type="text" id="choreTitle" class="form-input" placeholder="e.g., Clean kitchen surfaces and stovetop" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="choreDesc">Details / Notes</label>
+            <textarea id="choreDesc" class="form-textarea" placeholder="e.g., Wipe grease, put dishes away"></textarea>
+          </div>
+
+          <!-- Grocery Items Builder (shown only for grocery type) -->
+          <div class="grocery-builder" id="groceryBuilder" style="display:none;">
+            <label class="form-label">Shopping List Items</label>
+            <div class="grocery-add-row">
+              <input type="text" id="groceryItemInput" class="form-input" placeholder="e.g., Oat Milk (2L)" style="flex:1;">
+              <button type="button" class="btn btn-secondary btn-sm" id="addGroceryItemBtn">+ Add</button>
+            </div>
+            <div id="groceryItemsList" class="grocery-modal-list"></div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="choreAssigneeSelect">Assignee</label>
+              <select id="choreAssigneeSelect" class="form-select"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="chorePriority">Priority</label>
+              <select id="chorePriority" class="form-select">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="choreFrequency">Frequency</label>
+              <select id="choreFrequency" class="form-select">
+                <option value="one_off">One-time</option>
+                <option value="daily">Daily</option>
+                <option value="weekly" selected>Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="choreDueDate">Due Date</label>
+              <input type="date" id="choreDueDate" class="form-input">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Task</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- MODAL: GRADE & REVIEW TASK -->
+    <div class="modal-card" id="gradeModal" style="display:none;">
+      <div class="modal-header">
+        <h3 class="modal-title">Grade Completed Task</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <form id="gradeForm">
+        <div class="modal-body">
+          <div style="margin-bottom: 12px;">
+            <div id="gradeChoreTitle" style="font-weight: 700; font-size: 15px; color: var(--text-primary);"></div>
+            <div id="gradeChoreAssignee" style="font-size: 12px; color: var(--text-muted);"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Rate Quality</label>
+            <div class="star-rating-box">
+              <button type="button" class="star-btn active" data-val="1">★</button>
+              <button type="button" class="star-btn active" data-val="2">★</button>
+              <button type="button" class="star-btn active" data-val="3">★</button>
+              <button type="button" class="star-btn active" data-val="4">★</button>
+              <button type="button" class="star-btn active" data-val="5">★</button>
+            </div>
+            <div id="ratingScoreLabel" style="font-size: 12px; font-weight: 700; color: var(--primary);">5 Stars (+5 Points)</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="gradeReviewerSelect">Your Name (Reviewer) *</label>
+            <select id="gradeReviewerSelect" class="form-select" required></select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="gradeFeedback">Feedback / Comment</label>
+            <input type="text" id="gradeFeedback" class="form-input" placeholder="e.g., Cleaned thoroughly, looks great!">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit Grade</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- MODAL: ADD EXPENSE -->
+    <div class="modal-card" id="expenseModal" style="display:none;">
+      <div class="modal-header">
+        <h3 class="modal-title">Log Shared Expense</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <form id="expenseForm">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="expenseTitle">Description *</label>
+            <input type="text" id="expenseTitle" class="form-input" placeholder="e.g., Weekly groceries, Internet fiber bill" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="expenseAmount">Total Amount *</label>
+              <input type="number" step="0.01" min="0.01" id="expenseAmount" class="form-input" placeholder="0.00" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="expenseCategory">Category</label>
+              <select id="expenseCategory" class="form-select">
+                <option value="groceries">Groceries</option>
+                <option value="utilities">Utilities & Internet</option>
+                <option value="supplies">Supplies</option>
+                <option value="rent">Rent / Housing</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="expensePaidBySelect">Paid By *</label>
+              <select id="expensePaidBySelect" class="form-select"></select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="expenseDate">Date</label>
+              <input type="date" id="expenseDate" class="form-input">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Split With Roommates (Equally)</label>
+            <div id="splitWithContainer" style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="expenseNotes">Notes</label>
+            <input type="text" id="expenseNotes" class="form-input" placeholder="Optional details">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Expense</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- MODAL: PROPOSE NEW PERK -->
+    <div class="modal-card" id="proposeModal" style="display:none;">
+      <div class="modal-header">
+        <h3 class="modal-title">Suggest New Dorm Perk</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <form id="proposeForm">
+        <div class="modal-body">
+          <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+            Suggested perks will enter the <strong>Pending Votes</strong> section and unlock automatically once all roommates vote to approve it.
+          </p>
+          <div class="form-group">
+            <label class="form-label" for="proposeTitle">Perk Title *</label>
+            <input type="text" id="proposeTitle" class="form-input" placeholder="e.g., Weekend Morning Silence (No noise before 11 AM)" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="proposeDesc">Description *</label>
+            <textarea id="proposeDesc" class="form-textarea" placeholder="e.g., Household agrees to keep quiet hours on Sunday morning" required></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label" for="proposeCost">Point Price *</label>
+              <input type="number" min="10" step="5" id="proposeCost" class="form-input" placeholder="30" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="proposeProposerSelect">Proposed By *</label>
+              <select id="proposeProposerSelect" class="form-select" required></select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit for Roommate Vote</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- MODAL: VOTE TO APPROVE PERK -->
+    <div class="modal-card" id="voteModal" style="display:none;">
+      <div class="modal-header">
+        <h3 class="modal-title">Vote on Proposed Perk</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <form id="voteForm">
+        <div class="modal-body">
+          <div style="margin-bottom: 14px;">
+            <div id="voteTitle" style="font-weight: 700; font-size: 15px;"></div>
+            <div id="voteCost" style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;"></div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="voterSelect">Select Your Name to Approve *</label>
+            <select id="voterSelect" class="form-select" required></select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">👍 Cast Approval Vote</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- MODAL: REDEEM PERK -->
+    <div class="modal-card" id="redeemModal" style="display:none;">
+      <div class="modal-header">
+        <h3 class="modal-title">Redeem Dorm Perk</h3>
+        <button class="btn-icon" data-close-modal>✕</button>
+      </div>
+      <form id="redeemForm">
+        <div class="modal-body">
+          <div style="margin-bottom: 14px;">
+            <div id="redeemTitle" style="font-weight: 700; font-size: 15px;"></div>
+            <div id="redeemCost" style="font-size: 12px; font-weight: 700; color: var(--primary);"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="redeemBuyerSelect">Redeeming Roommate *</label>
+            <select id="redeemBuyerSelect" class="form-select" required></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="redeemTargetSelect">Target Roommate (Optional)</label>
+            <select id="redeemTargetSelect" class="form-select"></select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal>Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Purchase</button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
